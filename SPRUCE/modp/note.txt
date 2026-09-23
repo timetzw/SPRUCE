@@ -1,0 +1,1 @@
+field for prime 31, which is the prime needed for up to 30 parties. 31 is also a mersenne prime.

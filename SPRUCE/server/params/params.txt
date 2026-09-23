@@ -1,0 +1,9 @@
+parties=6
+threads_per_party=8
+connections_per_party=4
+inputs_per_party=4096
+input_len=126
+bits_per_layer=4
+filter_fp_rate=0.02
+address_0=127.0.0.1:19000
+listen_address_0=127.0.0.1:19000

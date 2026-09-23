@@ -1,0 +1,61 @@
+diff --git a/include/ec_elgamal.h b/include/ec_elgamal.h
+index a28f35d..3913316 100644
+--- a/include/ec_elgamal.h
++++ b/include/ec_elgamal.h
+@@ -60,4 +60,6 @@ std::vector<unsigned char> serialize_ciphertext_vector(const ElGamalParams& para
+ 
+ std::vector<ElGamalCiphertext> deserialize_ciphertext_vector(const ElGamalParams& params, const std::vector<unsigned char>& serialized_data, PointConversionForm form, size_t num_ciphertexts);
+ 
++std::vector<ElGamalCiphertext> generate_random_ciphertexts(const ElGamalParams& params, size_t num_ciphertexts);
++
+ #endif // EC_ELGAMAL_H
+diff --git a/src/ec_elgamal.cpp b/src/ec_elgamal.cpp
+index 963faeb..e4c48de 100644
+--- a/src/ec_elgamal.cpp
++++ b/src/ec_elgamal.cpp
+@@ -302,3 +302,45 @@ std::vector<ElGamalCiphertext> deserialize_ciphertext_vector(const ElGamalParams&
+ 
+     return ciphertexts;
+ }
++
++std::vector<ElGamalCiphertext> generate_random_ciphertexts(const ElGamalParams& params, size_t num_ciphertexts) {
++    std::vector<ElGamalCiphertext> ciphertexts(num_ciphertexts);
++
++    for (size_t i = 0; i < num_ciphertexts; ++i) {
++        EC_POINT* C1 = EC_POINT_new(params.group);
++        if (C1 == nullptr) {
++            handleErrors();
++        }
++        BIGNUM* scalar1 = BN_new();
++        if (scalar1 == nullptr) {
++            handleErrors();
++        }
++        if (BN_rand(scalar1, 256, BN_RAND_TOP_ONE, BN_RAND_BOTTOM_ANY) != 1) {
++            handleErrors();
++        }
++        if (EC_POINT_mul(params.group, C1, scalar1, nullptr, nullptr, nullptr) != 1) {
++            handleErrors();
++        }
++        BN_free(scalar1);
++
++        EC_POINT* C2 = EC_POINT_new(params.group);
++        if (C2 == nullptr) {
++            handleErrors();
++        }
++        BIGNUM* scalar2 = BN_new();
++        if (scalar2 == nullptr) {
++            handleErrors();
++        }
++        if (BN_rand(scalar2, 256, BN_RAND_TOP_ONE, BN_RAND_BOTTOM_ANY) != 1) {
++            handleErrors();
++        }
++        if (EC_POINT_mul(params.group, C2, scalar2, nullptr, nullptr, nullptr) != 1) {
++            handleErrors();
++        }
++        BN_free(scalar2);
++
++        ciphertexts[i] = { C1, C2 };
++    }
++
++    return ciphertexts;
++}

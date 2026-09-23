@@ -1,0 +1,7 @@
+**/build/
+**/server_bin
+**/server.crt
+**/server.key
+**/offline/
+**/sc/
+*.log
