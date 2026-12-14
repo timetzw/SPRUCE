@@ -1,0 +1,5 @@
+libvolepsi/
+libvolepsi.new.*/
+build/
+out/
+*.log

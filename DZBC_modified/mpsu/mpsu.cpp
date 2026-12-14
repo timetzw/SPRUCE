@@ -13,8 +13,6 @@ using namespace oc;
 std::vector<block> MPSUParty(u32 idx, u32 numParties, u32 numElements, std::vector<block> &set,
                             const NetworkConfig& network, u32 numThreads)
 {
-	const auto onlineStart = std::chrono::steady_clock::now();
-
     oc::CuckooParam params = oc::CuckooIndex<>::selectParams(numElements, ssp, 0, 3);
     u32 numBins = params.numBins();
     
@@ -113,6 +111,15 @@ std::vector<block> MPSUParty(u32 idx, u32 numParties, u32 numElements, std::vect
         }           
     }
     //std::cout << "read done" << std::endl; 
+
+    // Ready barrier: every party has connected and loaded its offline
+    // material before the online timer starts (1 byte per direction per pair).
+    {
+        std::vector<u8> ready(1, 1), peerReady(1);
+        for (auto& c : chl) coproto::sync_wait(c.send(ready));
+        for (auto& c : chl) coproto::sync_wait(c.recv(peerReady));
+    }
+    const auto onlineStart = std::chrono::steady_clock::now();
         
     // all the parties establish simple hash table except pm
     if(idx != numParties - 1)
@@ -203,6 +210,7 @@ std::vector<block> MPSUParty(u32 idx, u32 numParties, u32 numElements, std::vect
         }
         //timer.setTimePoint("check MAC and output done");
         timer.setTimePoint("end");
+        const auto onlineEnd = std::chrono::steady_clock::now();
 
         double comm = 0;
         for (u32 i = 0; i < chl.size(); ++i){
@@ -217,7 +225,6 @@ std::vector<block> MPSUParty(u32 idx, u32 numParties, u32 numElements, std::vect
         }
 
         std::cout << "P1 communication cost = " << std::fixed << std::setprecision(3) << comm / 1024 / 1024 << " MB" << std::endl; 
-		const auto onlineEnd = std::chrono::steady_clock::now();
 		std::cout << "P1 online-only time = " << std::fixed << std::setprecision(3)
 		          << std::chrono::duration<double, std::milli>(onlineEnd - onlineStart).count()
 		          << " ms" << std::endl;

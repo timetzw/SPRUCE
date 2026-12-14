@@ -1,77 +1,172 @@
 # SPRUCE: Scalable Multiparty Private Set Union in Constant Rounds
 
-This repository contains the SPRUCE multi-party private set union implementation and two comparison implementations. Each implementation has an independent experiment script with the same party and input-size grid.
+This repository contains the implementation of SPRUCE and of the two protocols
+it is compared against, DZBC25 and PULSE.
 
-| Directory | Implementation | Primary command | Additional setup |
-| --- | --- | --- | --- |
-| `SPRUCE/` | SPRUCE | `./run_experiments.sh` | Go and OpenSSL |
-| `PULSE_modified/` | PULSE | `./run_experiments.sh` | Vole-PSI and EC-ElGamal, built automatically when absent |
-| `DZBC_modified/` | DZBC/SK-MPSU | `./run_experiments.sh` | Vole-PSI, built automatically when absent |
+| Directory | Contents |
+|---|---|
+| `SPRUCE/` | SPRUCE online protocol (Go) |
+| `preprocessing/` | SPRUCE's OT-based Beaver-triple generation (C++, libOTe) |
+| `DZBC_modified/` | DZBC25 / SK-MPSU baseline (C++, Vole-PSI) |
+| `PULSE_modified/` | PULSE baseline (C++, Vole-PSI, EC-ElGamal) |
+| `scripts/` | build, run and network-emulation scripts |
 
-Protocol-specific requirements, topology details, port settings, and metric definitions are documented in each directory's README.
+### Environment
 
-## Experiment matrix
+This code and the following instructions are tested on Ubuntu 24.04 with
+g++ 13.3, CMake 3.28 and Go 1.25.7, on Google Cloud `c2d-standard-16` VMs
+(AMD EPYC 7B13).
 
-The script run the following nine points:
+### Requirements
 
-- Parties: `N = {3, 4, 6}`
-- Inputs per party: `{4096, 16384, 65536}`, corresponding to `{2^12, 2^14, 2^16}`
+- Linux on x86-64 with at least 8 cores and 16 GB of RAM
+- [Go](https://go.dev/) 1.25.7 or newer
+- a C++20 compiler, CMake 3.15 or newer, Git, Python 3, curl, rsync
+- [OpenSSL](https://www.openssl.org/) and [OpenMP](https://www.openmp.org/)
 
-With no point arguments, a script runs the complete matrix in party-count order and then input-size order. Supplying `N INPUTS` runs one point.
-
-## System requirements
-
-The artifact targets Linux on amd64. SPRUCE requires Go 1.25.7 or newer and OpenSSL. PULSE and DZBC require CMake 3.15 or newer, a C++17 compiler, Git, Python 3, OpenSSL development headers, and OpenMP.
-
-On Ubuntu, the native packages can be installed with:
-
-```bash
-sudo apt-get update
-sudo apt-get install build-essential gcc g++ git make cmake python3 libssl-dev libomp-dev libtool openssl
-```
-
-Install an appropriate Go release separately if the system package does not provide Go 1.25.7 or newer. 
-
-Dependencies may be prepared explicitly:
+On Ubuntu, all of them can be installed with
 
 ```bash
-(cd PULSE_modified && ./build_dependencies.sh)
-(cd DZBC_modified && ./build_dependencies.sh)
+scripts/install_deps_ubuntu.sh
 ```
 
-This step is optional because the corresponding test and experiment scripts invoke the local builder when a required dependency is absent. 
-
-## LAN and WAN reproduction
-
-Use `server` mode to run parties on separate machines. Copy the same source tree to every machine and use a comma-separated host list ordered by party ID. For the complete matrix, start party IDs 0 through 5 concurrently; parties not participating in a smaller-`N` point skip it automatically.
-
-For SPRUCE and PULSE, start the command on every machine with its distinct party ID. For example, party 0 runs:
+### Compilation
 
 ```bash
-NETWORK_PROFILE=LAN ./run_experiments.sh server 0 host0,host1,host2,host3,host4,host5
+scripts/build_all.sh
 ```
 
-For a WAN deployment, use the same command with `NETWORK_PROFILE=WAN`. The variable labels the resulting measurements; it does not modify latency or bandwidth. Run on the actual target network or configure the desired network conditions independently.
-
-DZBC requires an identical share-correlation directory on every machine. Generate it once for the complete matrix and copy the resulting directory unchanged to every machine:
+This builds the pinned dependencies (Vole-PSI, libOTe, EC-ElGamal) and the
+four programs into `bin/`: `spruce_server` (SPRUCE online), `spruce_prep`
+(SPRUCE preprocessing), `dzbc` and `pulse`. The C++ programs are compiled for
+the CPU of the build machine. A quick check:
 
 ```bash
-cd DZBC_modified
-./run_experiments.sh prepare-sc ./correlations
+scripts/run_local.py spruce -N 3 -n 4096 --bits 64
 ```
 
-Then start one DZBC process per machine with its distinct party ID. For example, party 0 runs:
+### Running the code
+
+All commands below run the N parties as separate processes, on this machine
+or, with `scripts/cluster.py`, on several machines. Results are written to
+`results/` together with a `report.md` that summarizes them.
+
+#### Network setup
 
 ```bash
-NETWORK_PROFILE=LAN ./run_experiments.sh server 0 host0,host1,host2,host3,host4,host5 ./correlations
+# on one machine: emulate the network on the loopback interface
+sudo scripts/netem_lo.py setup lan       # 10 Gbit/s
+sudo scripts/netem_lo.py setup wan40     # 1 Gbit/s, 80 ms RTT
+sudo scripts/netem_lo.py setup wan100    # 1 Gbit/s, 200 ms RTT
+sudo scripts/netem_lo.py restore         # turn off
 ```
 
-Append `N INPUTS` to every server command to run only one point. Ensure the selected TCP port ranges are reachable between machines. See `./run_experiments.sh --help` in the relevant directory for port, bind-address, thread, and build settings.
+#### Small-scale run without preprocessing
 
-## Directory documentation
+SPRUCE's online phase for N ∈ {3, 4, 6} parties and set sizes
+n ∈ {2^12, 2^14, 2^16}, against PULSE (128-bit elements) and DZBC25 (64-bit
+elements):
 
-- `SPRUCE/README.md`: SPRUCE topology, accounting boundary, and runtime controls.
-- `PULSE_modified/README.md`: PULSE dependency and network details.
-- `DZBC_modified/README.md`: DZBC dependency, share-correlation, and network details.
+```bash
+scripts/reproduce_small.py online
+scripts/reproduce_small.py online --network wan40 --outdir results/wan40   # after `netem_lo.py setup wan40`
+```
 
-If a command fails before an experiment begins, run its `--help` form and consult the corresponding directory README.
+A single point, e.g. 6 parties with $2^{14}$ elements each:
+
+```bash
+scripts/run_local.py spruce -N 6 -n 16384 --bits 128
+scripts/run_local.py pulse  -N 6 -n 16384
+scripts/run_local.py dzbc   -N 6 -n 16384
+```
+
+#### Small-scale run with preprocessing
+
+SPRUCE end to end: OT-based triple generation among all parties, followed by
+the online phase on the generated triples, on the same grid:
+
+```bash
+scripts/reproduce_small.py e2e
+scripts/run_local.py spruce -N 6 -n 16384 --bits 128 --prep real    # a single point
+```
+
+`scripts/reproduce_small.py` without arguments runs both small-scale runs.
+Points that would not fit in memory are skipped (PULSE with 6 parties and
+2^16 elements needs about 40 GB on one machine)
+
+
+#### Multiple machines and full-scale runs
+
+List the machines in `cluster_hosts.txt`, starting with the machine that runs
+the commands (party i runs on line i mod the number of lines). The first
+machine needs key-based ssh access to the others, and TCP ports 17000–22000
+must be open between them.
+
+```bash
+cp cluster_hosts.example cluster_hosts.txt     # then edit
+scripts/cluster.py check                       # ssh access, CPUs, memory, ports
+scripts/cluster.py deploy                      # copy bin/ and scripts/ to every machine
+scripts/cluster.py net setup lan               # network emulation on every machine (needs sudo)
+scripts/cluster.py run                         # the small-scale runs
+scripts/cluster.py run --parties 8,12,18,24 --outdir results/large-N
+scripts/cluster.py unbalanced                  # the unbalanced-input run
+scripts/cluster.py point spruce -N 6 -n 65536 --bits 128 --prep real
+scripts/cluster.py net restore
+```
+
+The full-scale grid is N ∈ {3, 4, 6, 8, 12, 18, 24},
+n ∈ {2^12, 2^14, 2^16}, six machines, and the network profiles `lan`,
+`wan40`, `wan100`, `wan40_10g` and `wan100_10g`. See `--help` of each script
+for further options.
+
+### Benchmark Run
+
+We ran this code on six Google Cloud `c2d-standard-16` VMs (16 vCPUs, AMD EPYC
+7B13, 64 GB of RAM), one party per VM. Here is SPRUCE's online runtime in
+seconds and its total communication on the small-scale grid. The full results,
+including the end-to-end runtime with preprocessing, are in the paper.
+
+**64-bit elements**
+
+| | Set size | $N=3$ | $N=4$ | $N=6$ |
+|---|---|---|---|---|
+| **LAN** | $2^{12}$ | 0.03 | 0.04 | 0.06 |
+|  | $2^{14}$ | 0.12 | 0.15 | 0.26 |
+|  | $2^{16}$ | 0.42 | 0.57 | 0.96 |
+| | | | | |
+| **WAN-40** | $2^{12}$ | 1.01 | 1.19 | 1.34 |
+|  | $2^{14}$ | 1.54 | 1.78 | 2.17 |
+|  | $2^{16}$ | 2.45 | 3.04 | 4.99 |
+| | | | | |
+| **WAN-100** | $2^{12}$ | 2.45 | 2.75 | 3.18 |
+|  | $2^{14}$ | 3.58 | 4.06 | 4.68 |
+|  | $2^{16}$ | 5.27 | 5.88 | 7.47 |
+| | | | | |
+| **Communication (MiB)** | $2^{12}$ | 8.56 | 16.95 | 41.93 |
+|  | $2^{14}$ | 33.15 | 66.08 | 164.83 |
+|  | $2^{16}$ | 127.88 | 252.93 | 624.71 |
+
+**128-bit elements**
+
+| | Set size | $N=3$ | $N=4$ | $N=6$ |
+|---|---|---|---|---|
+| **LAN** | $2^{12}$ | 0.06 | 0.08 | 0.14 |
+|  | $2^{14}$ | 0.22 | 0.32 | 0.49 |
+|  | $2^{16}$ | 0.89 | 1.24 | 2.12 |
+| | | | | |
+| **WAN-40** | $2^{12}$ | 1.31 | 1.49 | 1.75 |
+|  | $2^{14}$ | 2.05 | 2.36 | 3.38 |
+|  | $2^{16}$ | 3.69 | 5.31 | 9.18 |
+| | | | | |
+| **WAN-100** | $2^{12}$ | 3.15 | 3.53 | 4.03 |
+|  | $2^{14}$ | 4.73 | 5.23 | 6.04 |
+|  | $2^{16}$ | 6.63 | 7.91 | 12.08 |
+| | | | | |
+| **Communication (MiB)** | $2^{12}$ | 17.99 | 35.81 | 89.01 |
+|  | $2^{14}$ | 70.82 | 141.56 | 353.30 |
+|  | $2^{16}$ | 278.79 | 554.77 | 1379.06 |
+
+### License
+
+SPRUCE is released under the MIT license (`LICENSE`). `DZBC_modified/` and
+`PULSE_modified/` keep their upstream MIT licenses.

@@ -45,3 +45,18 @@ NETWORK_PROFILE=LAN ./run_experiments.sh server 1 host0,host1,host2,host3,host4,
 Use `NETWORK_PROFILE=WAN` for WAN measurements. Parties outside the current `N` skip that point. Set `BIND_HOST`, `PRE_BASE_PORT`, `ONLINE_BASE_PORT`, `THREADS`, or `BUILD_JOBS` when needed. The selected pairwise TCP port ranges must be reachable between machines.
 
 The original quick smoke test remains available as `./test.sh`.
+
+## Changes in this copy
+
+- **Online timer** (`mpsu/mpsu.cpp`): every party first connects and loads its
+  offline material, then all parties exchange one byte with every peer, and
+  only then the online timer starts; it stops at the timer point `end`.
+- **Dependency build** (`build_dependencies.sh`, `compat/`, `CMakeLists.txt`):
+  the pinned Vole-PSI chain no longer builds as published (a moved coproto
+  repository, an unpinned macoro, a removed Boost mirror, and GCC 13 header
+  changes). The script fetches the same pinned revisions from their current
+  locations; no dependency source is changed.
+
+## License
+
+MIT, see `LICENSE` (upstream: <https://github.com/real-world-cryptography/MPSU>).

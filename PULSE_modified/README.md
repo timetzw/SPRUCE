@@ -38,3 +38,7 @@ NETWORK_PROFILE=LAN ./run_experiments.sh server 1 host0,host1,host2,host3,host4,
 Use `NETWORK_PROFILE=WAN` for WAN measurements. Parties outside the current value of `N` skip that point. Set `BIND_HOST`, `BASE_PORT`, `THREADS`, or `BUILD_JOBS` when the defaults are unsuitable. Permit the pairwise TCP ports described by `./run_experiments.sh --help` and the selected base-port range.
 
 The original quick smoke test remains available as `./test.sh`.
+
+## License
+
+MIT, see `LICENSE.txt` (upstream: <https://github.com/asu-crypto/Pulse>).

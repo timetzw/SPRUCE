@@ -1,7 +1,21 @@
+# build outputs
+/bin/
+/build-logs/
 **/build/
+**/libvolepsi/
+**/libvolepsi.new.*/
+PULSE_modified/libecelgamal/
+PULSE_modified/libecelgamal.new.*/
+# run outputs
+/results/
 **/server_bin
 **/server.crt
 **/server.key
 **/offline/
 **/sc/
 *.log
+__pycache__/
+cluster_hosts.txt
+# editors
+*.swp
+*~

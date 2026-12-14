@@ -1,0 +1,6 @@
+#!/bin/sh
+# GCC >= 13 no longer includes <cstdint>, <utility>, ... transitively. The pinned
+# 2023-era macoro/cryptoTools/libOTe (and DZBC through their headers) relied on
+# that, so force-include them. Compiler flags only; no source is changed.
+exec "${DZBC_REAL_CXX:-g++}" -include cstdint -include utility -include stdexcept -include limits \
+	-include cstring -include string -include memory -include array -include algorithm "$@"

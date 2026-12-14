@@ -1,0 +1,13 @@
+# Machines for scripts/cluster.py: copy to cluster_hosts.txt and edit.
+#
+# One address (IP or host name) per line. Party i runs on line (i mod #lines),
+# so six lines give one party per machine for N <= 6.
+# The FIRST line must be the machine you run scripts/cluster.py on (party 0).
+# Use addresses on which the machines reach each other (e.g. private IPs);
+# key-based ssh from the first machine to the others must work.
+<IP-of-machine-0>
+<IP-of-machine-1>
+<IP-of-machine-2>
+<IP-of-machine-3>
+<IP-of-machine-4>
+<IP-of-machine-5>
